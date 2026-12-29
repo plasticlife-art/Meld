@@ -8,6 +8,7 @@ import com.meld.spotify.SpotifyTrack
 import com.meld.spotify.match.MatchConfidence
 import com.meld.spotify.match.MatchQuery
 import com.meld.spotify.match.ScoredCandidate
+import com.meld.spotify.match.SearchScope
 import com.meld.spotify.match.SearchStep
 import com.meld.spotify.match.TrackMatcher
 import com.meld.spotify.match.buildSearchPlan
@@ -152,15 +153,22 @@ class SpotifyTrackResolver(
     }
 
     /**
-     * What YouTube Music has for [track], for the user to choose from: every step of the search plan, songs
-     * before videos, each song once. Throws when YouTube cannot be asked.
+     * What YouTube has for [track], for the user to choose from: every step of the search plan, songs before
+     * videos, each song once. Throws when nothing was found and YouTube Music or YouTube could not be asked.
      */
     suspend fun candidates(track: SpotifyTrack): List<SongItem> {
-        val found = LinkedHashMap<String, SongItem>()
-        for (step in buildSearchPlan(track.toMatchQuery(), includeIsrc)) {
-            searchWithRetry(step).filterNot { it.isUnavailable }.forEach { found.getOrPut(it.id) { it } }
-        }
-        return found.values.take(MAX_CANDIDATES)
+        val music = LinkedHashMap<String, SongItem>()
+        val videos = LinkedHashMap<String, SongItem>()
+        val failure =
+            searchInOrder(track.toMatchQuery()) { step, songs ->
+                val found = if (step.scope == SearchScope.YOUTUBE) videos else music
+                songs.filterNot { it.id in music }.forEach { found.getOrPut(it.id) { it } }
+                false
+            }
+        if (failure != null && music.isEmpty() && videos.isEmpty()) throw failure
+        // Regular YouTube always has something to list, so it keeps its places after a long list of songs.
+        val kept = videos.values.take(MAX_YOUTUBE_CANDIDATES)
+        return music.values.take(MAX_CANDIDATES - kept.size) + kept
     }
 
     /** Makes [song] the one that plays for [track] until the user says otherwise; matching never replaces it. */
@@ -234,7 +242,7 @@ class SpotifyTrackResolver(
 
     private suspend fun searchAndStore(track: SpotifyTrack): SpotifyResolution {
         val query = track.toMatchQuery()
-        val best =
+        val (best, failure) =
             try {
                 findBest(query)
             } catch (e: CancellationException) {
@@ -244,6 +252,8 @@ class SpotifyTrackResolver(
                 YtLogger.w(TAG, "A track could not be looked up on YouTube Music: ${e::class.simpleName}: ${e.message}")
                 return SpotifyResolution.Failed(e)
             }
+        // Found on YouTube while YouTube Music could not be asked: it plays, but the next attempt asks again.
+        if (best != null && failure != null) return best.toResolution()
         val time = now()
         dao.saveAutomatic(
             SpotifyMatchEntity(
@@ -263,17 +273,50 @@ class SpotifyTrackResolver(
                 isrc = query.isrc,
             ),
         )
-        return best?.let { (song, scored) -> SpotifyResolution.Matched(song, scored.score.confidence == MatchConfidence.LOW) }
-            ?: SpotifyResolution.NoMatch
+        return best?.toResolution() ?: SpotifyResolution.NoMatch
     }
 
-    private suspend fun findBest(query: MatchQuery): Pair<SongItem, ScoredCandidate>? {
+    private fun Pair<SongItem, ScoredCandidate>.toResolution() =
+        SpotifyResolution.Matched(first, second.score.confidence == MatchConfidence.LOW)
+
+    /** The best match, with the failure of a search that should have come before it. Throws a failure that left no match. */
+    private suspend fun findBest(query: MatchQuery): Pair<Pair<SongItem, ScoredCandidate>?, Exception?> {
+        var best: Pair<SongItem, ScoredCandidate>? = null
+        val failure =
+            searchInOrder(query) { _, songs ->
+                best =
+                    TrackMatcher
+                        .best(query, songs.map { it.toMatchCandidate() })
+                        ?.let { scored -> songs.first { it.id == scored.candidate.id } to scored }
+                best != null
+            }
+        if (best == null && failure != null) throw failure
+        return best to failure
+    }
+
+    /**
+     * Runs the search plan for [query] until [onFound] answers true, and returns the first failure on the way.
+     * Once YouTube Music cannot be asked, its other searches are skipped and only regular YouTube is tried.
+     */
+    private suspend fun searchInOrder(
+        query: MatchQuery,
+        onFound: (SearchStep, List<SongItem>) -> Boolean,
+    ): Exception? {
+        var failure: Exception? = null
         for (step in buildSearchPlan(query, includeIsrc)) {
-            val songs = searchWithRetry(step).filterNot { it.isUnavailable }
-            val best = TrackMatcher.best(query, songs.map { it.toMatchCandidate() }) ?: continue
-            return songs.first { it.id == best.candidate.id } to best
+            if (failure != null && step.scope != SearchScope.YOUTUBE) continue
+            val songs =
+                try {
+                    searchWithRetry(step).filterNot { it.isUnavailable }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = failure ?: e
+                    continue
+                }
+            if (onFound(step, songs)) break
         }
-        return null
+        return failure
     }
 
     private suspend fun searchWithRetry(step: SearchStep): List<SongItem> =
@@ -293,6 +336,7 @@ class SpotifyTrackResolver(
         val NO_MATCH_TTL_MS = 7.days.inWholeMilliseconds
         val RETRY_DELAY = 1.seconds
         const val MAX_CANDIDATES = 30
+        const val MAX_YOUTUBE_CANDIDATES = 10
     }
 }
 

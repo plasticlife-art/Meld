@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.meld.youtube.YouTubeVideos
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.auth.isDelegationInstallationOf
@@ -323,10 +324,14 @@ class SearchViewModel(
 
                 try {
                     val result =
-                        repository.searchFiltered(
+                        YouTubeVideos.orVideos(
+                            repository.searchFiltered(
+                                currentQuery,
+                                filter,
+                                recordSearchHistory = recordSearchHistory,
+                            ),
                             currentQuery,
                             filter,
-                            recordSearchHistory = recordSearchHistory,
                         )
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         _uiState.update { state ->

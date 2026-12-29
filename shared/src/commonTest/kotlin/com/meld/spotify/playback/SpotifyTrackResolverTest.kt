@@ -110,6 +110,28 @@ class SpotifyTrackResolverTest {
         }
 
     @Test
+    fun trackMissingFromYouTubeMusicIsFoundOnYouTube() =
+        runTest {
+            youtube.missing += "Song 1"
+            youtube.videos["Song 1"] = listOf(ytSong("other", "Another"), ytSong("video", "Artist - Song 1 (Official Video)"))
+            assertEquals("video", resolver().resolve(track(1)).songId())
+            assertEquals("video", dao.rows.getValue("sp1").youtubeId)
+        }
+
+    @Test
+    fun videoFoundWhileYouTubeMusicFailsPlaysButIsNotStored() =
+        runTest {
+            youtube.failing += "Song 1"
+            youtube.videos["Song 1"] = listOf(ytSong("video", "Song 1"))
+            val resolver = resolver()
+            assertEquals("video", resolver.resolve(track(1)).songId())
+            assertTrue(dao.rows.isEmpty())
+
+            youtube.failing.clear()
+            assertEquals("yt1", resolver.resolve(track(1)).songId())
+        }
+
+    @Test
     fun oneFailedSearchIsRetried() =
         runTest {
             youtube.failing += "Song 1"

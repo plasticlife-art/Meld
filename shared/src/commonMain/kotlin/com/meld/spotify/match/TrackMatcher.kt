@@ -26,8 +26,8 @@ private const val EXPLICIT_PENALTY = 0.05
 
 /** Scores YouTube candidates against a Spotify track. Stateless, so safe to call from any thread. */
 object TrackMatcher {
-    /** Bump when scoring changes enough that stored automatic matches should be recomputed. */
-    const val VERSION = 1
+    /** Bump when scoring or the searches change enough that stored automatic matches should be recomputed. */
+    const val VERSION = 2
 
     /**
      * 0.80 is the acceptance mark of spotDL's matcher (80/100). With the weights above it takes a matching

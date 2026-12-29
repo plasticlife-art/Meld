@@ -66,6 +66,7 @@ import com.meld.spotify.ui.SpotifySignInWindow
 import com.metrolist.shared.model.SearchFilter
 import com.meld.migration.LegacySpotifySongs
 import com.meld.migration.SongLikeStateLegacyLikes
+import com.meld.youtube.YouTubeVideos
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
@@ -147,15 +148,19 @@ fun meldModule(
             SpotifyTrackResolver(
                 dao = get(),
                 search = { step ->
-                    GlobalYouTubeRepository.instance
-                        .searchFiltered(
-                            step.text,
-                            if (step.scope == SearchScope.SONGS) SearchFilter.SONG else SearchFilter.VIDEO,
-                            allowOfflineFallback = false,
-                        ).items
-                        .filterIsInstance<SongItem>()
+                    if (step.scope == SearchScope.YOUTUBE) {
+                        YouTubeVideos.search(step.text)
+                    } else {
+                        GlobalYouTubeRepository.instance
+                            .searchFiltered(
+                                step.text,
+                                if (step.scope == SearchScope.SONGS) SearchFilter.SONG else SearchFilter.VIDEO,
+                                allowOfflineFallback = false,
+                            ).items
+                            .filterIsInstance<SongItem>()
+                    }
                 },
-                songsById = { GlobalYouTubeRepository.instance.getSongsMetadata(it) },
+                songsById = { YouTubeVideos.complete(it, GlobalYouTubeRepository.instance.getSongsMetadata(it)) },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                 now = { Clock.System.now().toEpochMilliseconds() },
                 onManualChange = backup::changed,

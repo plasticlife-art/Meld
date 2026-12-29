@@ -363,7 +363,7 @@ class TrackMatcherTest {
     }
 
     @Test
-    fun searchPlanTriesSongsThenIsrcThenVideos() {
+    fun searchPlanTriesSongsThenIsrcThenVideosThenYouTube() {
         val track = MatchQuery("Heroes - 2017 Remaster", listOf("David Bowie", "Brian Eno"), isrc = "us-jt1-17-00010")
         assertEquals(
             listOf(
@@ -371,13 +371,14 @@ class TrackMatcherTest {
                 SearchStep("USJT11700010", SearchScope.SONGS, isIsrc = true),
                 SearchStep("David Bowie heroes", SearchScope.SONGS),
                 SearchStep("David Bowie Heroes 2017 Remaster", SearchScope.VIDEOS),
+                SearchStep("David Bowie Heroes 2017 Remaster", SearchScope.YOUTUBE),
             ),
             buildSearchPlan(track),
         )
         assertTrue(buildSearchPlan(track, includeIsrc = false).none { it.isIsrc })
         assertTrue(buildSearchPlan(track.copy(isrc = "not-an-isrc")).none { it.isIsrc })
         assertEquals(
-            listOf(SearchStep("YOASOBI 夜に駆ける", SearchScope.SONGS), SearchStep("YOASOBI 夜に駆ける", SearchScope.VIDEOS)),
+            listOf(SearchScope.SONGS, SearchScope.VIDEOS, SearchScope.YOUTUBE).map { SearchStep("YOASOBI 夜に駆ける", it) },
             buildSearchPlan(MatchQuery("夜に駆ける", listOf("YOASOBI"))),
         )
     }

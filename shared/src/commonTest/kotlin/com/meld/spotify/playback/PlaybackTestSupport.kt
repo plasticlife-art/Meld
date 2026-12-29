@@ -100,6 +100,9 @@ internal class FakeYouTube {
     val failing = mutableSetOf<String>()
     val unloadable = mutableSetOf<String>()
     val results = mutableMapOf<String, List<SongItem>>()
+
+    /** What regular YouTube has, which answers also while YouTube Music is [failing]. */
+    val videos = mutableMapOf<String, List<SongItem>>()
     val calls = mutableListOf<SearchStep>()
     val ungated = mutableSetOf<String>()
     var gate: CompletableDeferred<Unit>? = null
@@ -124,6 +127,7 @@ internal class FakeYouTube {
         maxActive = maxOf(maxActive, active)
         try {
             if (title !in ungated) gate?.await()
+            if (step.scope == SearchScope.YOUTUBE) return videos[title].orEmpty()
             if (title in failing) throw IllegalStateException("offline")
             if (step.scope != SearchScope.SONGS || title in missing) return emptyList()
             return results[title] ?: listOf(ytSong("yt${title.substringAfter(' ')}", title))

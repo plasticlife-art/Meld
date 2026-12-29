@@ -1,6 +1,7 @@
 package com.meld.spotify.match
 
-enum class SearchScope { SONGS, VIDEOS }
+/** [SONGS] and [VIDEOS] are YouTube Music's; [YOUTUBE] is regular YouTube. */
+enum class SearchScope { SONGS, VIDEOS, YOUTUBE }
 
 data class SearchStep(
     val text: String,
@@ -12,8 +13,9 @@ private val ISRC = Regex("[A-Z]{2}[A-Z0-9]{3}[0-9]{7}")
 private val DASH_OR_SPACES = Regex("""\s+-\s+|\s+""")
 
 /**
- * YouTube Music searches to try, in order, stopping at the first one that yields an accepted match.
- * Song results come first because they are the label-delivered audio; videos are the last resort.
+ * Searches to try, in order, stopping at the first one that yields an accepted match.
+ * Song results come first because they are the label-delivered audio, then videos. Regular YouTube is the last
+ * resort: it has uploads YouTube Music leaves out, and answers in countries YouTube Music does not serve.
  * Whether YouTube Music resolves an ISRC typed as search text is unverified, so that step can be
  * left out with [includeIsrc].
  */
@@ -34,5 +36,6 @@ fun buildSearchPlan(
         isrc?.let { SearchStep(it, SearchScope.SONGS, isIsrc = true) },
         SearchStep(bare, SearchScope.SONGS).takeIf { normalizeText(bare) != normalizeText(exact) },
         SearchStep(exact, SearchScope.VIDEOS),
+        SearchStep(exact, SearchScope.YOUTUBE),
     ).filter { it.text.isNotEmpty() }
 }
