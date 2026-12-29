@@ -228,6 +228,38 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun aShortVersionIsFoundUnderItsOtherNames() {
+        val short = query("Zero Wing - Short Version", "Deorbiting", durationMs = 239_891)
+
+        fun upload(
+            title: String,
+            seconds: Long,
+            id: String,
+        ) = candidate(title, "Stil vor Talent", durationMs = seconds * 1000, kind = CandidateKind.VIDEO, id = id)
+        val edit = upload("Deorbiting - Zero Wing (Short Edit) [Stil vor Talent]", 248, "edit")
+        val others =
+            listOf(
+                upload("Deorbiting - Zero Wing [Stil vor Talent]", 407, "full"),
+                upload("Deorbiting - Zero Wing (Kuriose Naturale Remix) [Stil vor Talent]", 408, "remix"),
+                upload("Deorbiting - Red Falcon [Stil vor Talent]", 376, "other"),
+            )
+        val best = TrackMatcher.best(short, others + edit)
+        assertEquals("edit", best?.candidate?.id)
+        assertEquals(MatchConfidence.HIGH, best?.score?.confidence)
+        assertNull(TrackMatcher.best(short, others))
+        assertEquals("full", TrackMatcher.best(query("Zero Wing", "Deorbiting", durationMs = 407_000), others + edit)?.candidate?.id)
+    }
+
+    @Test
+    fun onlyTheUploadersOwnNameInBracketsIsIgnored() {
+        val part = query("Song (Part 2)", "Artist")
+        assertEquals(1.0, TrackMatcher.score(query("Song", "Artist"), candidate("Song [Label]", "Artist", "Label")).title)
+        assertTrue(TrackMatcher.score(part, candidate("Song (Part 1)", "Artist")).title < 1.0)
+        assertTrue(TrackMatcher.score(query("Song", "Artist"), candidate("Song [Part 2]", "Artist")).title < 1.0)
+        assertEquals(1.0, TrackMatcher.score(query("Song (Label)", "Artist"), candidate("Song (Label)", "Artist", "Label")).title)
+    }
+
+    @Test
     fun aRemixIsNeverTheOriginal() {
         val remix = query("Roses - Imanbek Remix", "SAINt JHN", "Imanbek")
         val original = candidate("Roses", "SAINt JHN")

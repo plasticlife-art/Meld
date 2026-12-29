@@ -47,7 +47,7 @@ internal fun storedMatch(
     n: Int,
     youtubeId: String? = "yt$n",
     manual: Boolean = false,
-    version: Int = TrackMatcher.VERSION,
+    version: Int = TrackMatcher.versionFor(youtubeId),
     updatedAt: Long = 0,
 ) = SpotifyMatchEntity(
     spotifyId = "sp$n",
@@ -91,7 +91,10 @@ internal class FakeMatchDao : SpotifyMatchDao {
 
     override suspend fun manualOverrides() = rows.values.filter { it.isManualOverride }
 
-    override fun links(matcherVersion: Int) = flow { emit(rows.values.map { SpotifyMatchLink(it.spotifyId, it.youtubeId) }) }
+    override fun links(
+        matcherVersion: Int,
+        noMatchVersion: Int,
+    ) = flow { emit(rows.values.map { SpotifyMatchLink(it.spotifyId, it.youtubeId) }) }
 
     override suspend fun deleteAutomaticOlderThan(matcherVersion: Int) = 0
 }

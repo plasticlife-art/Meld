@@ -58,8 +58,14 @@ interface SpotifyMatchDao {
     suspend fun manualOverrides(): List<SpotifyMatchEntity>
 
     /** Every track looked up so far and the song found for it, as it changes; null where none was found. */
-    @Query("SELECT spotifyId, youtubeId FROM spotify_match WHERE isManualOverride = 1 OR matcherVersion = :matcherVersion")
-    fun links(matcherVersion: Int): Flow<List<SpotifyMatchLink>>
+    @Query(
+        "SELECT spotifyId, youtubeId FROM spotify_match WHERE isManualOverride = 1 " +
+            "OR (youtubeId IS NOT NULL AND matcherVersion = :matcherVersion) OR (youtubeId IS NULL AND matcherVersion = :noMatchVersion)",
+    )
+    fun links(
+        matcherVersion: Int,
+        noMatchVersion: Int,
+    ): Flow<List<SpotifyMatchLink>>
 
     /** Removes the row whatever it is; this is how the user goes back from an override to automatic matching. */
     @Query("DELETE FROM spotify_match WHERE spotifyId = :spotifyId")

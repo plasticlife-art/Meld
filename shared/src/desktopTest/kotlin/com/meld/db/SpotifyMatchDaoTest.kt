@@ -2,13 +2,14 @@ package com.meld.db
 
 import com.meld.spotify.match.MatchConfidence
 import com.meld.spotify.match.MatchQuery
-import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 class SpotifyMatchDaoTest {
     private fun match(
@@ -115,5 +116,17 @@ class SpotifyMatchDaoTest {
             dao.saveManualOverride(match("override", matcherVersion = 1))
             assertEquals(1, dao.deleteAutomaticOlderThan(2))
             assertEquals(setOf("current", "override"), dao.getAll(listOf("old", "current", "override")).map { it.spotifyId }.toSet())
+        }
+
+    @Test
+    fun linksLeaveOutWhatAnotherMatcherVersionStored() =
+        withDao { dao ->
+            dao.saveAutomatic(match("found", youtubeId = "yt", matcherVersion = 2))
+            dao.saveAutomatic(match("oldFound", youtubeId = "yt", matcherVersion = 1))
+            dao.saveAutomatic(match("missing", youtubeId = null, matcherVersion = 3))
+            dao.saveAutomatic(match("oldMissing", youtubeId = null, matcherVersion = 2))
+            dao.saveManualOverride(match("override", youtubeId = "picked", matcherVersion = 0))
+            val links = dao.links(matcherVersion = 2, noMatchVersion = 3).first().associate { it.spotifyId to it.youtubeId }
+            assertEquals(mapOf("found" to "yt", "missing" to null, "override" to "picked"), links)
         }
 }

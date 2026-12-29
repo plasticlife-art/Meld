@@ -30,6 +30,15 @@ object TrackMatcher {
     const val VERSION = 2
 
     /**
+     * The same for tracks nothing was found for. Bump this one alone when the matcher only learns to accept
+     * more: what it found before stays right, and searching for all of it again would cost thousands of requests.
+     */
+    const val NO_MATCH_VERSION = 3
+
+    /** The version a stored result must have to be used, by whether it names a video. */
+    fun versionFor(youtubeId: String?): Int = if (youtubeId == null) NO_MATCH_VERSION else VERSION
+
+    /**
      * 0.80 is the acceptance mark of spotDL's matcher (80/100). With the weights above it takes a matching
      * title and artist plus a duration within about 20 s to get there. Between the two thresholds is where
      * the right song in another version lands (one-sided live or remix marker, drifting duration): playable,
@@ -70,7 +79,9 @@ private class PreparedQuery(
     private val titleWords = markersIn(title.primary)
 
     fun score(candidate: MatchCandidate): MatchScore {
-        val parsed = parseTitle(candidate.title, artists)
+        // Kept when the wanted title says the same in brackets: then both sides have to have it.
+        val uploaders = candidate.artists.map(::normalizeText).filter { it != title.extras }
+        val parsed = parseTitle(candidate.title, artists, uploaders)
         // Video titles often carry the artist ("Queen | Bohemian Rhapsody"): credit it and compare the rest.
         val named = artists.filter { " ${parsed.primary} ".contains(" $it ") && !" ${title.primary} ".contains(" $it ") }
         val primary =

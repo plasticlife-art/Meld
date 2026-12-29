@@ -60,6 +60,15 @@ class SpotifyTrackResolverTest {
         }
 
     @Test
+    fun aTrackAnOlderMatcherFoundNothingForIsSearchedAgainWhileMatchesStay() =
+        runTest {
+            dao.rows["sp1"] = storedMatch(1, youtubeId = null, version = TrackMatcher.NO_MATCH_VERSION - 1)
+            dao.rows["sp2"] = storedMatch(2)
+            assertEquals(listOf("yt1", "yt2"), resolver().resolveAll(tracks(1..2)).map { it.songId() })
+            assertEquals(listOf("Artist Song 1"), youtube.calls.map { it.text })
+        }
+
+    @Test
     fun manualOverrideIsNeverSearchedOrReplaced() =
         runTest {
             val override = storedMatch(1, youtubeId = "picked", manual = true)

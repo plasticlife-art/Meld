@@ -87,7 +87,7 @@ class SpotifyTrackResolver(
             val rows =
                 dao
                     .getAll(tracks.map { it.id })
-                    .filter { it.isManualOverride || it.matcherVersion == TrackMatcher.VERSION }
+                    .filter { it.isManualOverride || it.matcherVersion == TrackMatcher.versionFor(it.youtubeId) }
                     .associateBy { it.spotifyId }
             val songs = loadSongs(rows.values.mapNotNull { it.youtubeId })
             tracks
@@ -200,7 +200,7 @@ class SpotifyTrackResolver(
     }
 
     /** What is known of every track looked up so far: the id of its YouTube song, or null when it has none. */
-    fun links(): Flow<Map<String, String?>> = dao.links(TrackMatcher.VERSION).map { rows -> rows.associate { it.spotifyId to it.youtubeId } }
+    fun links(): Flow<Map<String, String?>> = dao.links(TrackMatcher.VERSION, TrackMatcher.NO_MATCH_VERSION).map { rows -> rows.associate { it.spotifyId to it.youtubeId } }
 
     /** The YouTube song with this video id, for a link the user gave; null when YouTube has none or cannot be asked. */
     suspend fun songById(videoId: String): SongItem? = loadSongs(listOf(videoId))[videoId]
@@ -262,7 +262,7 @@ class SpotifyTrackResolver(
                 score = best?.second?.score?.total ?: 0.0,
                 confidence = best?.second?.score?.confidence ?: MatchConfidence.NONE,
                 isManualOverride = false,
-                matcherVersion = TrackMatcher.VERSION,
+                matcherVersion = TrackMatcher.versionFor(best?.first?.id),
                 createdAt = time,
                 updatedAt = time,
                 title = query.title,

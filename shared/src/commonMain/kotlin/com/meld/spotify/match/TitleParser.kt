@@ -17,7 +17,7 @@ enum class VersionMarker(
     REMASTER(SAME_RECORDING, "remaster\\S*"),
     MONO(SAME_RECORDING, "mono"),
     STEREO(SAME_RECORDING, "stereo"),
-    EDIT(OTHER_EDIT, "radio edit|radio version|single version|single edit|album version|edit"),
+    EDIT(OTHER_EDIT, "radio edit|radio version|radio mix|single version|single edit|album version|short version|short edit|short mix|edit"),
     EXTENDED(OTHER_EDIT, "extended|long version"),
     LIVE(OTHER_RECORDING, "live|en vivo|en directo|ao vivo|unplugged|ライブ|라이브"),
     REMIX(OTHER_RECORDING, "remix|rmx|bootleg|mashup"),
@@ -68,11 +68,13 @@ private val FILLER_WORDS = setOf("a", "at", "in", "on", "of", "from", "the", "ve
 
 /**
  * [leadingArtists] are normalised names that may prefix a video title ("Oasis - Live Forever"); such a
- * prefix is credited as an artist instead of being read as the title.
+ * prefix is credited as an artist instead of being read as the title. [uploaders] are normalised names of who
+ * uploaded a video: labels put theirs in brackets behind every title, which says nothing about the song.
  */
 internal fun parseTitle(
     raw: String,
     leadingArtists: Collection<String> = emptyList(),
+    uploaders: Collection<String> = emptyList(),
 ): ParsedTitle {
     val folded = foldWidth(raw)
     val primaryParts = mutableListOf<String>()
@@ -98,7 +100,7 @@ internal fun parseTitle(
                 found.forEach { markers[it] = markers[it].orEmpty() + detail }
             }
 
-            NOISE.containsMatchIn(normalized) -> {}
+            NOISE.containsMatchIn(normalized) || (isBracket && normalized in uploaders) -> {}
 
             isBracket -> {
                 extras += normalized
