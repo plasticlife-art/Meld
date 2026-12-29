@@ -67,6 +67,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.meld.migration.LegacySpotifySongs
 import com.meld.migration.SongLikeStateLegacyLikes
 import com.meld.youtube.YouTubeVideos
+import com.meld.youtube.toStoredSong
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
@@ -145,22 +146,29 @@ fun meldModule(
         }
         single {
             val backup = get<ManualMatchBackup>()
+            val matches = get<SpotifyMatchDao>()
             SpotifyTrackResolver(
-                dao = get(),
+                dao = matches,
                 search = { step ->
                     if (step.scope == SearchScope.YOUTUBE) {
                         YouTubeVideos.search(step.text)
                     } else {
-                        GlobalYouTubeRepository.instance
-                            .searchFiltered(
-                                step.text,
-                                if (step.scope == SearchScope.SONGS) SearchFilter.SONG else SearchFilter.VIDEO,
-                                allowOfflineFallback = false,
-                            ).items
-                            .filterIsInstance<SongItem>()
+                        YouTubeVideos.searchMusic {
+                            GlobalYouTubeRepository.instance
+                                .searchFiltered(
+                                    step.text,
+                                    if (step.scope == SearchScope.SONGS) SearchFilter.SONG else SearchFilter.VIDEO,
+                                    allowOfflineFallback = false,
+                                ).items
+                                .filterIsInstance<SongItem>()
+                        }
                     }
                 },
-                songsById = { YouTubeVideos.complete(it, GlobalYouTubeRepository.instance.getSongsMetadata(it)) },
+                songsById = { ids ->
+                    YouTubeVideos.complete(ids, GlobalYouTubeRepository.instance.getSongsMetadata(ids)) { id ->
+                        matches.getByYoutubeId(id).firstOrNull()?.toStoredSong()
+                    }
+                },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                 now = { Clock.System.now().toEpochMilliseconds() },
                 onManualChange = backup::changed,

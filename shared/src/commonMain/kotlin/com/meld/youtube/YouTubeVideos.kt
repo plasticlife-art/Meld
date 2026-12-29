@@ -1,5 +1,6 @@
 package com.meld.youtube
 
+import com.meld.db.SpotifyMatchEntity
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.api.FEED_RESPONSE_LIMIT
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 
 /**
  * Regular YouTube, for what YouTube Music does not have. In a country YouTube Music does not serve, that is
@@ -38,22 +40,39 @@ object YouTubeVideos {
     private const val VIDEOS_ONLY = "EgIQAQ%3D%3D"
     private const val MAX_KNOWN = 500
     private const val CONCURRENT_LOOKUPS = 4
+    private const val MANY = 3
 
     // Videos seen since the app started, so that playing one that was just found costs no lookup.
     private val known = LinkedHashMap<String, SongItem>()
     private val knownLock = Mutex()
 
+    private val now = { Clock.System.now().toEpochMilliseconds() }
+    private val pause = SearchPause(now)
+    private val music = YouTubeMusicReach(now)
+
+    /** [request], a search of YouTube Music, or nothing at once where YouTube Music has nothing. */
+    suspend fun searchMusic(request: suspend () -> List<SongItem>): List<SongItem> = music.search(request)
+
     /** Videos for [query], best first. Throws when YouTube cannot be reached. */
     suspend fun search(query: String): List<SongItem> = BlockedContent.filterItems(request(query)).filterIsInstance<SongItem>()
 
-    /** [loaded], what YouTube Music returned for [ids], completed with the videos only regular YouTube describes. */
+    /**
+     * [loaded], what YouTube Music returned for [ids], completed with the videos only regular YouTube describes.
+     * Where YouTube Music describes nothing, [stored] answers first: a lookup is a search, and one for every
+     * matched track of a playlist at each start of the app is what makes YouTube refuse them.
+     */
     suspend fun complete(
         ids: List<String>,
         loaded: List<SongItem>,
+        stored: suspend (String) -> SongItem? = { null },
     ): List<SongItem> {
-        val missing = ids.distinct() - loaded.mapTo(mutableSetOf()) { it.id }
-        if (missing.isEmpty() || !PlaybackNetworkStateStore.current.connected) return loaded
-        return loaded +
+        val absent = ids.distinct() - loaded.mapTo(mutableSetOf()) { it.id }
+        // One or two songs missing may be videos that were removed, which a lookup tells and a stored match does not.
+        val describesNothing = loaded.isEmpty() && (absent.size >= MANY || music.isUnserved())
+        val kept = if (describesNothing) absent.mapNotNull { stored(it) } else emptyList()
+        val missing = absent - kept.mapTo(mutableSetOf()) { it.id }
+        if (missing.isEmpty() || !PlaybackNetworkStateStore.current.connected) return loaded + kept
+        return loaded + kept +
             missing.chunked(CONCURRENT_LOOKUPS).flatMap { ids ->
                 coroutineScope { ids.map { async { byId(it) } }.awaitAll() }.filterNotNull()
             }
@@ -75,9 +94,12 @@ object YouTubeVideos {
         knownLock.withLock { known[id] } ?: quietly { request(id) }?.firstOrNull { it.id == id }
 
     private suspend fun request(query: String): List<SongItem> {
-        val response = GlobalInnerTube.instance.search(YouTubeClient.WEB, query = query, params = VIDEOS_ONLY, setLogin = false)
-        if (!response.status.isSuccess()) throw InnerTubeHttpException("video search", response.status)
-        val videos = parseYouTubeVideos(response.bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT))
+        val videos =
+            pause.guard {
+                val response = GlobalInnerTube.instance.search(YouTubeClient.WEB, query = query, params = VIDEOS_ONLY, setLogin = false)
+                if (!response.status.isSuccess()) throw InnerTubeHttpException("video search", response.status)
+                parseYouTubeVideos(response.bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT))
+            }
         knownLock.withLock {
             videos.forEach { known[it.id] = it }
             while (known.size > MAX_KNOWN) known.remove(known.keys.first())
@@ -96,6 +118,24 @@ object YouTubeVideos {
         }
 }
 
+/** The song a stored match stands for, as Spotify describes it; null when the match has no video. */
+internal fun SpotifyMatchEntity.toStoredSong(): SongItem? =
+    youtubeId?.let { id ->
+        SongItem(
+            id = id,
+            title = title,
+            thumbnail = videoThumbnail(id),
+            artists = artists.map { ArtistTiny(id = null, name = it) },
+            album = null,
+            duration = durationMs?.let { it / 1000 },
+            musicVideoType = USER_VIDEO,
+        )
+    }
+
+private const val USER_VIDEO = "MUSIC_VIDEO_TYPE_UGC"
+
+private fun videoThumbnail(id: String) = "https://i.ytimg.com/vi/$id/mqdefault.jpg"
+
 /** The videos of a regular YouTube search response. Live streams have no length and are left out. */
 internal fun parseYouTubeVideos(response: JsonElement): List<SongItem> =
     response
@@ -108,11 +148,11 @@ internal fun parseYouTubeVideos(response: JsonElement): List<SongItem> =
             SongItem(
                 id = id,
                 title = title,
-                thumbnail = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
+                thumbnail = videoThumbnail(id),
                 // Label uploads come from generated channels named "Artist - Topic".
                 artists = listOfNotNull(channel?.removeSuffix(" - Topic")?.let { ArtistTiny(id = null, name = it) }),
                 album = null,
                 duration = duration,
-                musicVideoType = "MUSIC_VIDEO_TYPE_UGC",
+                musicVideoType = USER_VIDEO,
             )
         }.distinctBy { it.id }

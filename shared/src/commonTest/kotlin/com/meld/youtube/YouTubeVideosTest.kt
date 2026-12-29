@@ -1,10 +1,14 @@
 package com.meld.youtube
 
+import com.meld.db.SpotifyMatchEntity
+import com.meld.spotify.match.MatchConfidence
 import com.metrolist.shared.model.isVideoSong
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 
 class YouTubeVideosTest {
     /** Reduced from a WEB search response of December 2026. The last video is a live stream. */
@@ -37,5 +41,29 @@ class YouTubeVideosTest {
         assertEquals(listOf(360L, 3754L), videos.map { it.duration })
         assertEquals(listOf("Queen Official", "Molchat Doma"), videos.map { it.artists.single().name })
         assertTrue(videos.all { it.isVideoSong })
+    }
+
+    @Test
+    fun storedMatchPlaysWithoutAskingYouTube() {
+        val match =
+            SpotifyMatchEntity(
+                spotifyId = "sp",
+                youtubeId = "video",
+                score = 1.0,
+                confidence = MatchConfidence.HIGH,
+                isManualOverride = false,
+                matcherVersion = 1,
+                createdAt = 0,
+                updatedAt = 0,
+                title = "Croche",
+                artists = listOf("NTO"),
+                album = "Album",
+                durationMs = 379_500,
+                explicit = null,
+                isrc = null,
+            )
+        val song = assertNotNull(match.toStoredSong())
+        assertEquals(listOf("video", "Croche", "NTO", 379L), listOf(song.id, song.title, song.artists.single().name, song.duration))
+        assertNull(match.copy(youtubeId = null).toStoredSong())
     }
 }
