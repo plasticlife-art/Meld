@@ -114,6 +114,8 @@
     <string name="meld_spotify_notice_liked">Aggiunto ai Brani che ti piacciono su Spotify</string>
     <string name="meld_spotify_notice_unliked">Rimosso dai Brani che ti piacciono su Spotify</string>
     <string name="meld_spotify_notice_failed">Impossibile raggiungere Spotify, riprova</string>
+    <string name="meld_spotify_notice_searching">Ricerca del brano su YouTube…</string>
+    <string name="meld_spotify_notice_search_paused">YouTube sta limitando le ricerche, attendi qualche minuto</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d brano</item>
         <item quantity="many">%1$d brani</item>

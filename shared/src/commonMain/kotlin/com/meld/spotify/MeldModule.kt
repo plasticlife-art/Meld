@@ -76,6 +76,7 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
@@ -88,6 +89,7 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Everything Meld registers, the same on every platform. [queueTarget] is the platform player behind a
@@ -293,6 +295,7 @@ fun meldModule(
                 onSpotifyChanged = store::likedSongsChanged,
                 logger = { YtLogger.d("MeldSpotify", it) },
                 onLikeOrder = SpotifyLikedOrder::update,
+                betweenImports = { if (YouTubeVideos.isMusicUnserved()) delay(1.minutes) },
             )
         }
         single<SpotifyPlaylistRemote> { SessionSpotifyPlaylists(get()) }

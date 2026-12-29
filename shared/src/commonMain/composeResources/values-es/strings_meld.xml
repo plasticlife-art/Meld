@@ -114,6 +114,8 @@
     <string name="meld_spotify_notice_liked">Añadida a Canciones que te gustan en Spotify</string>
     <string name="meld_spotify_notice_unliked">Quitada de Canciones que te gustan en Spotify</string>
     <string name="meld_spotify_notice_failed">No se ha podido conectar con Spotify, inténtalo de nuevo</string>
+    <string name="meld_spotify_notice_searching">Buscando la canción en YouTube…</string>
+    <string name="meld_spotify_notice_search_paused">YouTube está limitando las búsquedas, espera unos minutos</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d canción</item>
         <item quantity="many">%1$d canciones</item>

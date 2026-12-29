@@ -9,6 +9,7 @@ import com.meld.spotify.match.MatchConfidence
 import com.meld.spotify.match.SearchScope
 import com.meld.spotify.match.SearchStep
 import com.meld.spotify.match.TrackMatcher
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
@@ -16,6 +17,7 @@ import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.enqueueSongs
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +100,9 @@ internal class FakeMatchDao : SpotifyMatchDao {
 internal class FakeYouTube {
     val missing = mutableSetOf<String>()
     val failing = mutableSetOf<String>()
+
+    /** Songs YouTube refuses to search for, as it does after too many requests. */
+    val refusing = mutableSetOf<String>()
     val unloadable = mutableSetOf<String>()
     val results = mutableMapOf<String, List<SongItem>>()
 
@@ -127,6 +132,7 @@ internal class FakeYouTube {
         maxActive = maxOf(maxActive, active)
         try {
             if (title !in ungated) gate?.await()
+            if (title in refusing) throw InnerTubeHttpException("search", HttpStatusCode.Forbidden)
             if (step.scope == SearchScope.YOUTUBE) return videos[title].orEmpty()
             if (title in failing) throw IllegalStateException("offline")
             if (step.scope != SearchScope.SONGS || title in missing) return emptyList()

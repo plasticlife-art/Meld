@@ -101,6 +101,8 @@ class SpotifyLikeSync(
     private val logger: (String) -> Unit = {},
     // What the order of the liked songs is built from, whenever the remembered liked tracks change.
     private val onLikeOrder: (SpotifyLikeOrderData) -> Unit = {},
+    // Between two batches of likes looked up on YouTube, which refuses all searches after too many at once.
+    private val betweenImports: suspend () -> Unit = {},
 ) {
     // Held for one outbox entry at a time, so a new intent never waits for more than one request.
     private val outboxLock = Mutex()
@@ -517,7 +519,8 @@ class SpotifyLikeSync(
         if (todo.isEmpty()) return true
         mutableStatus.update { it.copy(importDone = 0, importTotal = todo.size) }
         var failed = false
-        for (batch in todo.chunked(IMPORT_BATCH)) {
+        todo.chunked(IMPORT_BATCH).forEachIndexed { index, batch ->
+            if (index > 0) betweenImports()
             currentCoroutineContext().ensureActive()
             if (!canPull()) return false
             val playable = batch.mapNotNull { (_, track) -> track?.takeIf { it.playable != false } }

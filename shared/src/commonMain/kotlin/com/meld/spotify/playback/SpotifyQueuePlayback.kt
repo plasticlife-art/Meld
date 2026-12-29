@@ -3,6 +3,7 @@ package com.meld.spotify.playback
 import com.meld.spotify.SpotifyNotice
 import com.meld.spotify.SpotifyNotices
 import com.meld.spotify.SpotifyTrack
+import com.meld.youtube.isSearchRefusal
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueState
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -161,7 +162,20 @@ class SpotifyQueuePlayback(
                     val tag = "$QUEUE_SOURCE_PREFIX${random.nextLong()}"
                     val before = ArrayDeque(tracks.subList(0, start))
                     val after = ArrayDeque(tracks.subList(start, tracks.size))
-                    feed(tag, before, after, more, then, source, Start(title, shuffle, queueAtRequest))
+                    // A search takes a moment, and until something plays the screen shows no sign of it.
+                    val hint =
+                        launch {
+                            delay(SEARCH_HINT_DELAY)
+                            repeat(SEARCH_HINTS) {
+                                SpotifyNotices.show(SpotifyNotice.SEARCHING)
+                                delay(SEARCH_HINT_PAUSE)
+                            }
+                        }
+                    try {
+                        feed(tag, before, after, more, then, source, Start(title, shuffle, queueAtRequest, hint::cancel))
+                    } finally {
+                        hint.cancel()
+                    }
                 }
             }
     }
@@ -230,6 +244,7 @@ class SpotifyQueuePlayback(
         val title: String?,
         val shuffle: Boolean,
         val queueAtRequest: MusicQueueState,
+        val onStarted: () -> Unit,
     )
 
     override fun playNext(tracks: List<SpotifyTrack>) {
@@ -288,6 +303,9 @@ class SpotifyQueuePlayback(
         var mixed = start == null && wasShuffled
         // Shuffle went off the way that leaves the played songs in front: only what follows the playing one is in order.
         var historyKept = false
+        // Whether YouTube refused to search in the last round, and whether the listener was told of it.
+        var refusedLast = false
+        var toldRefused = false
         try {
             while (before.isNotEmpty() || after.isNotEmpty() || nextPage != null) {
                 var low = true
@@ -328,7 +346,8 @@ class SpotifyQueuePlayback(
                 // A source that was shuffled and is not any more gives the rest of what it has in its own order,
                 // without waiting for the listener: each track then takes its place among the queued ones.
                 val placed = started && mixed && !shuffled
-                val earlier = started && !shuffled && !mixed && !(low && after.isNotEmpty())
+                // While the tracks ahead cannot be searched for, the earlier ones may be known already.
+                val earlier = started && !shuffled && !mixed && (!(low && after.isNotEmpty()) || (refusedLast && before.isNotEmpty()))
                 val batch =
                     when {
                         // One track at a time until something plays, so the tapped track never waits for its neighbours.
@@ -367,7 +386,22 @@ class SpotifyQueuePlayback(
                         }
                     "batch $kind at ${batch.map { positions[it.uri] }} of ${positions.size}, ${before.size + after.size} left, shuffle ${target.shuffleEnabled.value}"
                 }
-                val resolved = resolvePaired(batch)
+                val refused = mutableListOf<SpotifyTrack>()
+                val resolved = resolvePaired(batch, refused)
+                refusedLast = refused.isNotEmpty()
+                // Said once, not at every attempt while YouTube keeps refusing.
+                if (refusedLast && !toldRefused) {
+                    toldRefused = true
+                    SpotifyNotices.show(SpotifyNotice.SEARCH_PAUSED)
+                }
+                if (started && refusedLast) {
+                    // YouTube wants fewer searches: the tracks go back to where they were taken from, for later.
+                    if (earlier) before.addAll(refused) else after.addAll(0, refused)
+                    if (resolved.isNullOrEmpty()) {
+                        delay(REFUSED_PAUSE)
+                        continue
+                    }
+                }
                 if (resolved == null) {
                     YtLogger.w(TAG, "Feeding stopped: YouTube Music answered for none of ${batch.size} tracks")
                     return
@@ -389,6 +423,7 @@ class SpotifyQueuePlayback(
                         if (start.shuffle) target.shuffleEnabled.first { it }
                     } ?: return
                     started = true
+                    start.onStarted()
                     // Kept from here: a queue that never started is not one to go on with.
                     memory?.write(source?.let { "$tag\n$it" }.orEmpty())
                     source?.let(onPlayed)
@@ -523,10 +558,18 @@ class SpotifyQueuePlayback(
     }
 
     /** The matched songs in order, or null when YouTube answered for none of [batch] and it is pointless to go on. */
-    private suspend fun resolveCounted(batch: List<SpotifyTrack>): List<SongItem>? = resolvePaired(batch)?.map { it.second }
+    private suspend fun resolveCounted(batch: List<SpotifyTrack>): List<SongItem>? {
+        val refused = mutableListOf<SpotifyTrack>()
+        val songs = resolvePaired(batch, refused)?.map { it.second }
+        if (refused.isNotEmpty()) SpotifyNotices.show(SpotifyNotice.SEARCH_PAUSED)
+        return songs
+    }
 
-    /** [resolveCounted] with the track each song was matched to. */
-    private suspend fun resolvePaired(batch: List<SpotifyTrack>): List<Pair<SpotifyTrack, SongItem>>? {
+    /** [resolveCounted] with the track each song was matched to. Tracks YouTube refused to search for are added to [refused]. */
+    private suspend fun resolvePaired(
+        batch: List<SpotifyTrack>,
+        refused: MutableList<SpotifyTrack>,
+    ): List<Pair<SpotifyTrack, SongItem>>? {
         if (batch.isEmpty()) return emptyList()
         val results = batch.zip(resolver.resolveAll(batch))
 
@@ -534,10 +577,11 @@ class SpotifyQueuePlayback(
         _summary.update { summary ->
             summary.copy(
                 unavailable = summary.unavailable + tracksWhere { it is SpotifyResolution.NoMatch },
-                failed = summary.failed + tracksWhere { it is SpotifyResolution.Failed },
+                failed = summary.failed + tracksWhere { it is SpotifyResolution.Failed && !it.cause.isSearchRefusal() },
                 lowConfidence = summary.lowConfidence + tracksWhere { it is SpotifyResolution.Matched && it.lowConfidence },
             )
         }
+        refused += tracksWhere { it is SpotifyResolution.Failed && it.cause.isSearchRefusal() }
         if (results.all { it.second is SpotifyResolution.Failed }) return null
         return results.mapNotNull { (track, resolution) -> (resolution as? SpotifyResolution.Matched)?.let { track to it.song } }
     }
@@ -558,6 +602,10 @@ class SpotifyQueuePlayback(
         const val QUEUE_TAG = "MeldSpotifyQueue"
         const val WINDOW = 10
         const val LOW_WATER = 4
+        const val SEARCH_HINTS = 10
+        val SEARCH_HINT_DELAY = 1.seconds
+        val SEARCH_HINT_PAUSE = 2.seconds
+        val REFUSED_PAUSE = 60.seconds
         val START_TIMEOUT = 30.seconds
         val APPEND_TIMEOUT = 5.seconds
         val RETRY_PAUSE = 2.seconds

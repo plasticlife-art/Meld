@@ -415,6 +415,62 @@ class SpotifyQueuePlaybackTest {
             assertEquals(listOf("sp0"), summary.failed.ids())
         }
 
+    private fun TestScope.notices(): List<SpotifyNotice> {
+        val notices = mutableListOf<SpotifyNotice>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { SpotifyNotices.events.collect { notices += it } }
+        return notices
+    }
+
+    @Test
+    fun tracksYouTubeRefusesToSearchForAreQueuedOnceItAnswersAgain() =
+        runTest {
+            val notices = notices()
+            youtube.refusing += (3..9).map { "Song $it" }
+            playback().play(tracks(0..9), startIndex = 2)
+            testScheduler.advanceTimeBy(150_000)
+            runCurrent()
+            assertEquals(yt(0..2), player.ids)
+            assertEquals(listOf(SpotifyNotice.SEARCH_PAUSED), notices)
+            assertTrue(spotifySourcePending())
+
+            youtube.refusing.clear()
+            testScheduler.advanceTimeBy(70_000)
+            runCurrent()
+            assertEquals(yt(0..9), player.ids)
+        }
+
+    @Test
+    fun aRefusedFirstTrackIsExplained() =
+        runTest {
+            val notices = notices()
+            youtube.refusing += (0..9).map { "Song $it" }
+            playback().play(tracks(0..9))
+            testScheduler.advanceTimeBy(5_000)
+            runCurrent()
+            assertTrue(player.ids.isEmpty())
+            assertEquals(SpotifyNotice.SEARCH_PAUSED, notices.last())
+        }
+
+    @Test
+    fun aSlowFirstSearchIsShownUntilTheSongStarts() =
+        runTest {
+            val notices = notices()
+            youtube.gate = CompletableDeferred()
+            playback().play(tracks(0..2))
+            testScheduler.advanceTimeBy(500)
+            runCurrent()
+            assertEquals(emptyList(), notices)
+            testScheduler.advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(listOf(SpotifyNotice.SEARCHING), notices)
+
+            youtube.gate?.complete(Unit)
+            testScheduler.advanceTimeBy(30_000)
+            runCurrent()
+            assertEquals(yt(0..2), player.ids)
+            assertEquals(listOf(SpotifyNotice.SEARCHING), notices)
+        }
+
     @Test
     fun failedPageIsAskedAgainAndDoesNotEndTheSource() =
         runTest {

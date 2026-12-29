@@ -53,6 +53,9 @@ object YouTubeVideos {
     /** [request], a search of YouTube Music, or nothing at once where YouTube Music has nothing. */
     suspend fun searchMusic(request: suspend () -> List<SongItem>): List<SongItem> = music.search(request)
 
+    /** Whether YouTube Music has nothing here, so that every track costs a search of regular YouTube. */
+    suspend fun isMusicUnserved(): Boolean = music.isUnserved()
+
     /** Videos for [query], best first. Throws when YouTube cannot be reached. */
     suspend fun search(query: String): List<SongItem> = BlockedContent.filterItems(request(query)).filterIsInstance<SongItem>()
 

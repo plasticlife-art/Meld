@@ -108,6 +108,8 @@
     <string name="meld_spotify_notice_liked">已添加到 Spotify 的“已点赞的歌曲”</string>
     <string name="meld_spotify_notice_unliked">已从 Spotify 的“已点赞的歌曲”中移除</string>
     <string name="meld_spotify_notice_failed">无法连接到 Spotify，请重试</string>
+    <string name="meld_spotify_notice_searching">正在 YouTube 上查找歌曲…</string>
+    <string name="meld_spotify_notice_search_paused">YouTube 正在限制搜索，请等待几分钟</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>

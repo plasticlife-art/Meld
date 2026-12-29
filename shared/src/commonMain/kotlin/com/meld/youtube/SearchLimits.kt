@@ -9,6 +9,12 @@ import kotlin.time.Duration.Companion.minutes
 /** YouTube refused a search a moment ago, and is left alone until the pause is over. */
 internal class SearchPausedException : IllegalStateException("search paused after YouTube refused it")
 
+private val REFUSALS = setOf(403, 429)
+
+/** Whether a search failed because YouTube wants fewer of them, which only waiting helps. */
+internal fun Throwable.isSearchRefusal(): Boolean =
+    this is SearchPausedException || (this is InnerTubeHttpException && status.value in REFUSALS)
+
 /**
  * Stops asking for a while once YouTube answers that there were too many requests. Asking on, as a queue of
  * unmatched tracks would, only makes it refuse for longer.
@@ -24,13 +30,12 @@ internal class SearchPause(
         return try {
             request()
         } catch (e: InnerTubeHttpException) {
-            if (e.status.value in REFUSALS) lock.withLock { until = now() + PAUSE_MS }
+            if (e.isSearchRefusal()) lock.withLock { until = now() + PAUSE_MS }
             throw e
         }
     }
 
     private companion object {
-        val REFUSALS = setOf(403, 429)
         val PAUSE_MS = 5.minutes.inWholeMilliseconds
     }
 }

@@ -116,6 +116,8 @@
     <string name="meld_spotify_notice_liked">Added to Liked Songs on Spotify</string>
     <string name="meld_spotify_notice_unliked">Removed from Liked Songs on Spotify</string>
     <string name="meld_spotify_notice_failed">Spotify could not be reached, try again</string>
+    <string name="meld_spotify_notice_searching">Looking for the song on YouTube…</string>
+    <string name="meld_spotify_notice_search_paused">YouTube is limiting searches, wait a few minutes</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>

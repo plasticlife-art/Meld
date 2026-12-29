@@ -123,6 +123,8 @@
     <string name="meld_spotify_notice_liked">تمت الإضافة إلى الأغاني المفضلة على Spotify</string>
     <string name="meld_spotify_notice_unliked">تمت الإزالة من الأغاني المفضلة على Spotify</string>
     <string name="meld_spotify_notice_failed">تعذّر الوصول إلى Spotify، أعد المحاولة</string>
+    <string name="meld_spotify_notice_searching">جارٍ البحث عن الأغنية على YouTube…</string>
+    <string name="meld_spotify_notice_search_paused">يحدّ YouTube من عمليات البحث، انتظر بضع دقائق</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="zero">%1$d أغنية</item>
         <item quantity="one">%1$d أغنية</item>

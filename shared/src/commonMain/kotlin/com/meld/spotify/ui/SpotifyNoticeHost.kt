@@ -31,6 +31,8 @@ import com.metrolist.shared.generated.resources.meld_spotify_notice_no_match
 import com.metrolist.shared.generated.resources.meld_spotify_notice_nothing_to_play
 import com.metrolist.shared.generated.resources.meld_spotify_notice_playing_next
 import com.metrolist.shared.generated.resources.meld_spotify_notice_queued
+import com.metrolist.shared.generated.resources.meld_spotify_notice_search_paused
+import com.metrolist.shared.generated.resources.meld_spotify_notice_searching
 import com.metrolist.shared.generated.resources.meld_spotify_notice_unliked
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -90,4 +92,6 @@ private fun SpotifyNotice.text(): StringResource =
         SpotifyNotice.LIKED -> Res.string.meld_spotify_notice_liked
         SpotifyNotice.UNLIKED -> Res.string.meld_spotify_notice_unliked
         SpotifyNotice.FAILED -> Res.string.meld_spotify_notice_failed
+        SpotifyNotice.SEARCHING -> Res.string.meld_spotify_notice_searching
+        SpotifyNotice.SEARCH_PAUSED -> Res.string.meld_spotify_notice_search_paused
     }
