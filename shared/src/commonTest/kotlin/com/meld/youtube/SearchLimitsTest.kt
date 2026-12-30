@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
@@ -40,6 +41,24 @@ class SearchLimitsTest {
             reach.ask("song")
             repeat(20) { reach.ask() }
             assertEquals(22, requests)
+        }
+
+    @Test
+    fun switchedOffYouTubeMusicIsNeverAskedAndSwitchedOnItIsAskedAtOnce() =
+        runTest {
+            var enabled = true
+            val reach = YouTubeMusicReach({ enabled }) { now }
+            repeat(6) { reach.ask() }
+            assertEquals(5, requests)
+
+            enabled = false
+            assertTrue(reach.isUnserved())
+            assertEquals(emptyList(), reach.ask("song"))
+            assertEquals(5, requests)
+
+            enabled = true
+            assertEquals(listOf("song"), reach.ask("song"))
+            assertEquals(6, requests)
         }
 
     @Test

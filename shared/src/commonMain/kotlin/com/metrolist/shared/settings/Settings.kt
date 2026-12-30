@@ -430,6 +430,9 @@ class Settings(
 
     // SponsorBlock also on songs, not only on podcast episodes; needs upstream's SponsorBlock switch on.
     var meldSponsorBlockMusic by preference(false)
+
+    // Whether songs are looked for on YouTube Music before regular YouTube.
+    var meldSearchYouTubeMusic by preference(true)
     var meldSpotifyLikesPush by preference(MeldSpotifyLikesPushKey, true)
     var meldSpotifyLikesPull by preference(MeldSpotifyLikesPullKey, false)
 

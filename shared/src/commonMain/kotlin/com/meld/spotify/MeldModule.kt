@@ -73,6 +73,7 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -167,7 +168,10 @@ fun meldModule(
                     }
                 },
                 songsById = { ids ->
-                    YouTubeVideos.complete(ids, GlobalYouTubeRepository.instance.getSongsMetadata(ids)) { id ->
+                    // Offline the same call answers from what is on the device, whatever YouTube Music has.
+                    val leaveOut = PlaybackNetworkStateStore.current.connected && YouTubeVideos.isMusicUnserved()
+                    val loaded = if (leaveOut) emptyList() else GlobalYouTubeRepository.instance.getSongsMetadata(ids)
+                    YouTubeVideos.complete(ids, loaded) { id ->
                         matches.getByYoutubeId(id).firstOrNull()?.toStoredSong()
                     }
                 },

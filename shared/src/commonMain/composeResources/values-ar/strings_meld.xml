@@ -125,6 +125,8 @@
     <string name="meld_spotify_notice_failed">تعذّر الوصول إلى Spotify، أعد المحاولة</string>
     <string name="meld_spotify_notice_searching">جارٍ البحث عن الأغنية على YouTube…</string>
     <string name="meld_spotify_notice_search_paused">يحدّ YouTube من عمليات البحث، انتظر بضع دقائق</string>
+    <string name="meld_search_youtube_music">البحث في YouTube Music</string>
+    <string name="meld_search_youtube_music_description">يُبحث عن الأغاني في YouTube Music أولاً. أوقف هذا الخيار حيث لا يتوفر YouTube Music ليبدأ البحث مباشرة في YouTube.</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="zero">%1$d أغنية</item>
         <item quantity="one">%1$d أغنية</item>

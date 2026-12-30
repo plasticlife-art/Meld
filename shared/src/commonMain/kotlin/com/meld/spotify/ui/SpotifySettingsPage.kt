@@ -84,6 +84,9 @@ import com.metrolist.shared.generated.resources.meld_spotify_status_expired
 import com.metrolist.shared.generated.resources.meld_spotify_status_paused
 import com.metrolist.shared.generated.resources.meld_spotify_use
 import com.metrolist.shared.generated.resources.meld_spotify_use_description
+import com.metrolist.shared.generated.resources.meld_search_youtube_music
+import com.metrolist.shared.generated.resources.meld_search_youtube_music_description
+import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.meld_spotify_in_library
 import com.metrolist.shared.generated.resources.meld_spotify_in_library_description
 import com.metrolist.shared.generated.resources.filter_library
@@ -192,6 +195,14 @@ internal fun SettingsUiRegistryBuilder.spotifyPage(hostSignIn: (() -> Unit)?): S
                     }
                 }
             }
+        }
+        group("meldSearch", stringResource(Res.string.search)) {
+            switch(
+                id = "meldSearchYouTubeMusic",
+                title = stringResource(Res.string.meld_search_youtube_music),
+                description = stringResource(Res.string.meld_search_youtube_music_description),
+                checked = settings.meldSearchYouTubeMusic,
+            ) { settings.meldSearchYouTubeMusic = it }
         }
         if (state is SpotifyConnectionState.Connected) {
             group("spotifyHome", stringResource(Res.string.home)) {

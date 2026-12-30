@@ -113,6 +113,8 @@
     <string name="meld_spotify_notice_failed">Spotify से संपर्क नहीं हो पाया, फिर से कोशिश करें</string>
     <string name="meld_spotify_notice_searching">YouTube पर गाना खोजा जा रहा है…</string>
     <string name="meld_spotify_notice_search_paused">YouTube खोज सीमित कर रहा है, कुछ मिनट प्रतीक्षा करें</string>
+    <string name="meld_search_youtube_music">YouTube Music पर खोजें</string>
+    <string name="meld_search_youtube_music_description">गाने पहले YouTube Music पर खोजे जाते हैं। जहाँ YouTube Music उपलब्ध नहीं है, वहाँ इसे बंद करें: सीधे सामान्य YouTube पर खोज होगी।</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d गाना</item>
         <item quantity="other">%1$d गाने</item>

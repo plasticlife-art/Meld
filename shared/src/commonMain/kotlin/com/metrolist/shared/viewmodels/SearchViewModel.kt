@@ -324,15 +324,13 @@ class SearchViewModel(
 
                 try {
                     val result =
-                        YouTubeVideos.orVideos(
+                        YouTubeVideos.orVideos(currentQuery, filter) {
                             repository.searchFiltered(
                                 currentQuery,
                                 filter,
                                 recordSearchHistory = recordSearchHistory,
-                            ),
-                            currentQuery,
-                            filter,
-                        )
+                            )
+                        }
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         _uiState.update { state ->
                             state.copy(

@@ -118,6 +118,8 @@
     <string name="meld_spotify_notice_failed">Spotify could not be reached, try again</string>
     <string name="meld_spotify_notice_searching">Looking for the song on YouTube…</string>
     <string name="meld_spotify_notice_search_paused">YouTube is limiting searches, wait a few minutes</string>
+    <string name="meld_search_youtube_music">Search YouTube Music</string>
+    <string name="meld_search_youtube_music_description">Songs are looked for on YouTube Music first. Turn it off where YouTube Music is not available: regular YouTube is searched at once.</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>

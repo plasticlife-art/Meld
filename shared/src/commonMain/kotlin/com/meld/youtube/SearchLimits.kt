@@ -44,8 +44,10 @@ internal class SearchPause(
  * YouTube Music's searches, left out where it has nothing. In a country it does not serve it answers every
  * search with no results, which would cost each track two or three requests before regular YouTube is asked.
  * One result shows that the country is served, and from then on an empty answer is only an empty answer.
+ * With [enabled] false the user has left YouTube Music out, and it is not asked at all.
  */
 internal class YouTubeMusicReach(
+    private val enabled: () -> Boolean = { true },
     private val now: () -> Long,
 ) {
     private val pause = SearchPause(now)
@@ -54,7 +56,14 @@ internal class YouTubeMusicReach(
     private var emptyInARow = 0
     private var skipUntil = 0L
 
-    suspend fun isUnserved(): Boolean = lock.withLock { now() < skipUntil }
+    suspend fun isUnserved(): Boolean =
+        lock.withLock {
+            if (enabled()) return@withLock now() < skipUntil
+            // Switched on again, perhaps in another country, it is asked at once.
+            skipUntil = 0
+            emptyInARow = 0
+            true
+        }
 
     suspend fun <T> search(request: suspend () -> List<T>): List<T> {
         if (isUnserved()) return emptyList()

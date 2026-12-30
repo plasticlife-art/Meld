@@ -116,6 +116,8 @@
     <string name="meld_spotify_notice_failed">No se ha podido conectar con Spotify, inténtalo de nuevo</string>
     <string name="meld_spotify_notice_searching">Buscando la canción en YouTube…</string>
     <string name="meld_spotify_notice_search_paused">YouTube está limitando las búsquedas, espera unos minutos</string>
+    <string name="meld_search_youtube_music">Buscar en YouTube Music</string>
+    <string name="meld_search_youtube_music_description">Las canciones se buscan primero en YouTube Music. Desactívalo donde YouTube Music no esté disponible: se buscará directamente en YouTube.</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d canción</item>
         <item quantity="many">%1$d canciones</item>

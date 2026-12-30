@@ -13,6 +13,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -48,12 +49,12 @@ object YouTubeVideos {
 
     private val now = { Clock.System.now().toEpochMilliseconds() }
     private val pause = SearchPause(now)
-    private val music = YouTubeMusicReach(now)
+    private val music = YouTubeMusicReach({ Settings.shared.meldSearchYouTubeMusic }, now)
 
     /** [request], a search of YouTube Music, or nothing at once where YouTube Music has nothing. */
     suspend fun searchMusic(request: suspend () -> List<SongItem>): List<SongItem> = music.search(request)
 
-    /** Whether YouTube Music has nothing here, so that every track costs a search of regular YouTube. */
+    /** Whether YouTube Music has nothing here or is switched off, so that every track costs a search of regular YouTube. */
     suspend fun isMusicUnserved(): Boolean = music.isUnserved()
 
     /** Videos for [query], best first. Throws when YouTube cannot be reached. */
@@ -81,15 +82,22 @@ object YouTubeVideos {
             }
     }
 
-    /** [page], or the videos of regular YouTube when YouTube Music found no song and no video for [query]. */
+    /**
+     * What a search for songs or videos shows: what [music], YouTube Music, finds for [query], or the videos of
+     * regular YouTube when that is nothing. Where YouTube Music has nothing anyway, regular YouTube comes first.
+     */
     suspend fun orVideos(
-        page: SearchResultPage,
         query: String,
         filter: SearchFilter,
+        music: suspend () -> SearchResultPage,
     ): SearchResultPage {
-        if (page.items.isNotEmpty() || (filter != SearchFilter.SONG && filter != SearchFilter.VIDEO)) return page
-        val videos = quietly { search(query) }.orEmpty()
-        return if (videos.isEmpty()) page else SearchResultPage(videos)
+        if (filter != SearchFilter.SONG && filter != SearchFilter.VIDEO) return music()
+
+        suspend fun videos() = quietly { search(query) }?.takeIf { it.isNotEmpty() }?.let { SearchResultPage(it) }
+        val videosFirst = isMusicUnserved()
+        if (videosFirst) videos()?.let { return it }
+        val page = music()
+        return if (page.items.isNotEmpty() || videosFirst) page else videos() ?: page
     }
 
     /** Searching for a video's id lists that video first; one that was removed is not listed at all. */

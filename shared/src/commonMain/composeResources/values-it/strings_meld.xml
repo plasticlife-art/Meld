@@ -116,6 +116,8 @@
     <string name="meld_spotify_notice_failed">Impossibile raggiungere Spotify, riprova</string>
     <string name="meld_spotify_notice_searching">Ricerca del brano su YouTube…</string>
     <string name="meld_spotify_notice_search_paused">YouTube sta limitando le ricerche, attendi qualche minuto</string>
+    <string name="meld_search_youtube_music">Cerca su YouTube Music</string>
+    <string name="meld_search_youtube_music_description">I brani vengono cercati prima su YouTube Music. Disattiva l’opzione dove YouTube Music non è disponibile: la ricerca parte subito da YouTube.</string>
     <plurals name="meld_spotify_songs_count">
         <item quantity="one">%1$d brano</item>
         <item quantity="many">%1$d brani</item>
