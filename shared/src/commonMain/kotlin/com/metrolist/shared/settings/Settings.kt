@@ -1166,6 +1166,9 @@ class Settings(
 
     /** The year whose Wrapped Home card was dismissed or finished; the card returns next December. */
     var wrappedCardDismissedYear by preference(WrappedCardDismissedYearKey, 0)
+
+    // Meld: the Wrapped Home card was closed with its button, which keeps it away in the years to come as well.
+    var meldWrappedCardHidden by preference(false)
     private var storedLibraryGridColumns by preference(LibraryGridColumnsKey, 3)
     var libraryGridColumns: Int
         get() = storedLibraryGridColumns.coerceIn(LibraryGridColumnsRange)

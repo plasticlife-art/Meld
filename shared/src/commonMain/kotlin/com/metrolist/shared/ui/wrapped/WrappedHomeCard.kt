@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.hide_from_home
 import com.metrolist.shared.generated.resources.wrapped_home_body
 import com.metrolist.shared.generated.resources.wrapped_home_card_dismissed
 import com.metrolist.shared.generated.resources.wrapped_home_title
@@ -51,14 +54,14 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
 internal fun wrappedHomeCardPending(today: LocalDate): Boolean =
-    today.month == Month.DECEMBER && Settings.shared.wrappedCardDismissedYear != today.year
+    today.month == Month.DECEMBER && !Settings.shared.meldWrappedCardHidden && Settings.shared.wrappedCardDismissedYear != today.year
 
 /** The Home card runs from December 3 until it is swiped away or the recap is watched to its last chapter. */
 internal fun wrappedHomeCardDue(today: LocalDate): Boolean = wrappedHomeCardPending(today) && today.day >= 3
 
 /**
  * A December Home card announcing this year's Metrolist Wrapped. Tapping opens the recap; swiping it away
- * retires it for the year and reports where Wrapped stays available through [onDismissed].
+ * retires it for the year, its close button for good; both report where Wrapped stays available through [onDismissed].
  */
 @Composable
 fun WrappedHomeCard(
@@ -84,7 +87,11 @@ fun WrappedHomeCard(
             onDismissed(message)
         },
     ) {
-        WrappedHomeCardContent(today.year.toString(), onClick)
+        WrappedHomeCardContent(today.year.toString(), onClick) {
+            Settings.shared.meldWrappedCardHidden = true
+            dismissed = true
+            onDismissed(message)
+        }
     }
 }
 
@@ -92,6 +99,7 @@ fun WrappedHomeCard(
 private fun WrappedHomeCardContent(
     year: String,
     onClick: () -> Unit,
+    onHide: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val dark = c.surface.luminance() < 0.5f
@@ -134,7 +142,9 @@ private fun WrappedHomeCardContent(
                 )
                 Text(stringResource(Res.string.wrapped_home_body), style = MaterialTheme.typography.bodyMedium)
             }
-            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, null)
+            IconButton(onClick = onHide, shapes = IconButtonDefaults.shapes()) {
+                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.hide_from_home))
+            }
         }
     }
 }
